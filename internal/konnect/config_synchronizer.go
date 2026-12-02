@@ -155,14 +155,15 @@ func (s *ConfigSynchronizer) UpdateKongState(ks *kongstate.KongState, isFallback
 
 // currentContent takes the current KongState (if available) and generates the deck content to be uploaded to Konnect.
 // It returns the deck content and a boolean indicating whether the configuration is available or not.
-func (s *ConfigSynchronizer) currentContent(ctx context.Context) (TargetContent, bool) {
+// An error is returned when the configuration is available, but generating the deck content failed.
+func (s *ConfigSynchronizer) currentContent(ctx context.Context) (TargetContent, bool, error) {
 	// Konnect client may not be initialized yet as that happens asynchronously after the synchronizer is started.
 	// UpdateKongState may be called before the initialization completes.
 	s.konnectAdminClientLock.RLock()
 	defer s.konnectAdminClientLock.RUnlock()
 	if s.konnectAdminClient == nil {
 		// Konnect client not initialized yet. Cannot generate deck content yet.
-		return TargetContent{}, false
+		return TargetContent{}, false, nil
 	}
 
 	s.configLock.RLock()
@@ -170,7 +171,7 @@ func (s *ConfigSynchronizer) currentContent(ctx context.Context) (TargetContent,
 	targetKongState, ok := s.targetKongState.Get()
 	if !ok {
 		// No configuration received yet.
-		return TargetContent{}, false
+		return TargetContent{}, false, nil
 	}
 	ks := targetKongState.KongState
 
@@ -186,10 +187,14 @@ func (s *ConfigSynchronizer) currentContent(ctx context.Context) (TargetContent,
 		ExpressionRoutes: s.kongConfig.ExpressionRoutes,
 		PluginSchemas:    s.konnectAdminClient.PluginSchemaStore(),
 	}
+	content, err := deckgen.ToDeckContent(ctx, s.logger, ks, deckGenParams)
+	if err != nil {
+		return TargetContent{}, false, fmt.Errorf("failed to generate deck content: %w", err)
+	}
 	return TargetContent{
-		Content:    deckgen.ToDeckContent(ctx, s.logger, ks, deckGenParams),
+		Content:    content,
 		IsFallback: targetKongState.IsFallback,
-	}, true
+	}, true, nil
 }
 
 // KonnectClientInitialized returns true if the Konnect client is initialized and ready to upload configuration.
@@ -227,7 +232,11 @@ func (s *ConfigSynchronizer) handleConfigSynchronizationTick(ctx context.Context
 
 	// Get the latest configuration copy to upload to Konnect. We don't want to hold the lock for a long time to prevent
 	// blocking the update of the configuration.
-	targetCfg, ok := s.currentContent(ctx)
+	targetCfg, ok, err := s.currentContent(ctx)
+	if err != nil {
+		logger.Error(err, "Failed to generate configuration, skipping Konnect configuration synchronization")
+		return
+	}
 	if !ok {
 		logger.Info("No configuration received yet, skipping Konnect configuration synchronization")
 		return

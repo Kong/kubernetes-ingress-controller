@@ -3,6 +3,11 @@ package deckgen
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/go-logr/zapr"
@@ -12,8 +17,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
+	"github.com/kong/kubernetes-ingress-controller/v3/internal/adminapi"
 	"github.com/kong/kubernetes-ingress-controller/v3/internal/dataplane/kongstate"
 	"github.com/kong/kubernetes-ingress-controller/v3/internal/versions"
+	managercfg "github.com/kong/kubernetes-ingress-controller/v3/pkg/manager/config"
 )
 
 func TestToDeckContent(t *testing.T) {
@@ -52,7 +59,8 @@ func TestToDeckContent(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			result := ToDeckContent(t.Context(), zapr.NewLogger(zap.NewNop()), tc.input, tc.params)
+			result, err := ToDeckContent(t.Context(), zapr.NewLogger(zap.NewNop()), tc.input, tc.params)
+			require.NoError(t, err)
 			require.Equal(t, tc.expected, result)
 		})
 	}
@@ -111,9 +119,10 @@ func TestToDeckContent_KeepsEmptyIdentityRealms(t *testing.T) {
 		},
 	}
 
-	content := ToDeckContent(t.Context(), zapr.NewLogger(zap.NewNop()), state, GenerateDeckContentParams{
+	content, err := ToDeckContent(t.Context(), zapr.NewLogger(zap.NewNop()), state, GenerateDeckContentParams{
 		PluginSchemas: &mockPluginSchemaStore{schema: schema},
 	})
+	require.NoError(t, err)
 
 	require.Len(t, content.Plugins, 1)
 	realms, err := json.Marshal(content.Plugins[0].Config["identity_realms"])
@@ -121,6 +130,108 @@ func TestToDeckContent_KeepsEmptyIdentityRealms(t *testing.T) {
 	t.Logf("identity_realms sent to the control plane: %s", realms)
 
 	require.Equal(t, []any{}, content.Plugins[0].Config["identity_realms"])
+}
+
+// stateWithManyPlugins returns a KongState with plugins attached to services, routes and globally.
+func stateWithManyPlugins() *kongstate.KongState {
+	plugin := func(name string) kong.Plugin {
+		return kong.Plugin{Name: kong.String(name)}
+	}
+	state := &kongstate.KongState{}
+	for i := range 5 {
+		state.Services = append(state.Services, kongstate.Service{
+			Service: kong.Service{Name: kong.String(fmt.Sprintf("svc-%d", i))},
+			Plugins: []kong.Plugin{plugin("plugin-a"), plugin("plugin-b")},
+			Routes: []kongstate.Route{
+				{
+					Route:   kong.Route{Name: kong.String(fmt.Sprintf("route-%d", i))},
+					Plugins: []kong.Plugin{plugin("plugin-c")},
+				},
+			},
+		})
+		state.Plugins = append(state.Plugins, kongstate.Plugin{Plugin: plugin("plugin-d")})
+	}
+	return state
+}
+
+func TestToDeckContent_PluginSchemaErrors(t *testing.T) {
+	const pluginsCount = 5 * (2 + 1 + 1)
+
+	testCases := []struct {
+		name                string
+		schemaErr           error
+		expectAbort         bool
+		expectedSchemaCalls int
+	}{
+		{
+			name:                "dial error aborts after the first schema request",
+			schemaErr:           fmt.Errorf("making HTTP request: %w", &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("i/o timeout")}),
+			expectAbort:         true,
+			expectedSchemaCalls: 1,
+		},
+		{
+			name:                "context deadline exceeded aborts after the first schema request",
+			schemaErr:           context.DeadlineExceeded,
+			expectAbort:         true,
+			expectedSchemaCalls: 1,
+		},
+		{
+			name:                "context canceled aborts after the first schema request",
+			schemaErr:           context.Canceled,
+			expectAbort:         true,
+			expectedSchemaCalls: 1,
+		},
+		{
+			name:                "API error (Admin API reachable) does not abort",
+			schemaErr:           kong.NewAPIError(http.StatusNotFound, "Not found"),
+			expectAbort:         false,
+			expectedSchemaCalls: pluginsCount,
+		},
+		{
+			name:                "other error does not abort",
+			schemaErr:           errors.New("failed to decode schema"),
+			expectAbort:         false,
+			expectedSchemaCalls: pluginsCount,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			schemas := &failingPluginSchemaStore{err: tc.schemaErr}
+			content, err := ToDeckContent(t.Context(), zapr.NewLogger(zap.NewNop()), stateWithManyPlugins(), GenerateDeckContentParams{
+				PluginSchemas: schemas,
+			})
+			require.Equal(t, tc.expectedSchemaCalls, schemas.calls)
+			if tc.expectAbort {
+				require.ErrorIs(t, err, ErrAdminAPIUnavailable)
+				require.ErrorIs(t, err, tc.schemaErr)
+				require.Nil(t, content)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, content)
+			require.Len(t, content.Services, 5)
+			require.Len(t, content.Plugins, 5)
+		})
+	}
+}
+
+// TestToDeckContent_UnreachableAdminAPI uses a real Kong client pointed at a closed server
+// to ensure that transport errors returned by go-kong are recognized as Admin API unavailability.
+func TestToDeckContent_UnreachableAdminAPI(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	serverURL := server.URL
+	server.Close()
+
+	kongClient, err := adminapi.NewKongAPIClient(serverURL, managercfg.AdminAPIClientConfig{}, "")
+	require.NoError(t, err)
+
+	schemas := &countingPluginSchemaStore{client: kongClient}
+	_, err = ToDeckContent(t.Context(), zapr.NewLogger(zap.NewNop()), stateWithManyPlugins(), GenerateDeckContentParams{
+		PluginSchemas: schemas,
+	})
+	require.ErrorIs(t, err, ErrAdminAPIUnavailable)
+	require.Equal(t, 1, schemas.calls)
 }
 
 func TestFillPlugin(t *testing.T) {
@@ -745,4 +856,24 @@ type mockPluginSchemaStore struct {
 
 func (m *mockPluginSchemaStore) Schema(_ context.Context, _ string) (map[string]any, error) {
 	return m.schema, nil
+}
+
+type failingPluginSchemaStore struct {
+	err   error
+	calls int
+}
+
+func (m *failingPluginSchemaStore) Schema(_ context.Context, _ string) (map[string]any, error) {
+	m.calls++
+	return nil, m.err
+}
+
+type countingPluginSchemaStore struct {
+	client *kong.Client
+	calls  int
+}
+
+func (m *countingPluginSchemaStore) Schema(ctx context.Context, pluginName string) (map[string]any, error) {
+	m.calls++
+	return m.client.Plugins.GetFullSchema(ctx, &pluginName)
 }

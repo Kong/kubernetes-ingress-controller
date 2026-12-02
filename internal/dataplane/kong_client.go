@@ -795,7 +795,13 @@ func (c *KongClient) sendToClient(
 		PluginSchemas:                   client.PluginSchemaStore(),
 		AppendStubEntityWhenConfigEmpty: config.InMemory,
 	}
-	targetContent := deckgen.ToDeckContent(ctx, logger, s, deckGenParams)
+	targetContent, err := deckgen.ToDeckContent(ctx, logger, s, deckGenParams)
+	if err != nil {
+		if !client.IsKonnect() {
+			c.recordApplyConfigurationEvents(err, client.BaseRootURL(), isFallback)
+		}
+		return "", fmt.Errorf("generating configuration for %s failed: %w", client.BaseRootURL(), err)
+	}
 	customEntities := make(sendconfig.CustomEntitiesByType)
 	for entityType, collection := range s.CustomEntities {
 		for _, entity := range collection.Entities {
@@ -908,11 +914,15 @@ func prepareSendDiagnosticFn(
 	if diagnosticConfig.DumpsIncludeSensitive {
 		config = targetContent
 	} else {
-		redactedConfig := deckgen.ToDeckContent(ctx,
+		redactedConfig, err := deckgen.ToDeckContent(ctx,
 			logger,
 			targetState.SanitizedCopy(util.DefaultUUIDGenerator{}),
 			deckGenParams,
 		)
+		if err != nil {
+			logger.Error(err, "Failed to generate redacted configuration for diagnostics, config dump will not be sent")
+			return func(diagnostics.DumpMeta, []byte) {}
+		}
 		config = redactedConfig
 	}
 

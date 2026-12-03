@@ -795,10 +795,17 @@ func (c *KongClient) sendToClient(
 		PluginSchemas:                   client.PluginSchemaStore(),
 		AppendStubEntityWhenConfigEmpty: config.InMemory,
 	}
-	targetContent, err := deckgen.ToDeckContent(ctx, logger, s, deckGenParams)
+	// Generating the configuration may require requests to the Admin API (e.g. fetching plugin schemas).
+	// Bound it with its own timeout so that an unresponsive gateway cannot block it for an unbounded amount of time.
+	generationCtx, cancelGeneration := context.WithTimeout(ctx, c.requestTimeout)
+	defer cancelGeneration()
+	targetContent, err := deckgen.ToDeckContent(generationCtx, logger, s, deckGenParams)
 	if err != nil {
 		if !client.IsKonnect() {
 			c.recordApplyConfigurationEvents(err, client.BaseRootURL(), isFallback)
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			logger.Error(err, "Exceeded Kong API timeout while generating configuration, consider increasing --proxy-timeout-seconds")
 		}
 		return "", fmt.Errorf("generating configuration for %s failed: %w", client.BaseRootURL(), err)
 	}
@@ -809,7 +816,8 @@ func (c *KongClient) sendToClient(
 		}
 	}
 
-	sendDiagnostic := prepareSendDiagnosticFn(ctx, logger, c.diagnostic, s, targetContent, deckGenParams)
+	sendDiagnostic := prepareSendDiagnosticFn(generationCtx, logger, c.diagnostic, s, targetContent, deckGenParams)
+	cancelGeneration()
 
 	// apply the configuration update in Kong
 	timedCtx, cancel := context.WithTimeout(ctx, c.requestTimeout)

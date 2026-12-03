@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"sort"
 	"strings"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/samber/lo"
 
 	"github.com/kong/kubernetes-ingress-controller/v3/internal/dataplane/kongstate"
+	"github.com/kong/kubernetes-ingress-controller/v3/internal/util"
 	"github.com/kong/kubernetes-ingress-controller/v3/internal/versions"
 )
 
@@ -247,19 +247,6 @@ func fillPluginOrFailFast(ctx context.Context, logger logr.Logger, plugin *file.
 	return nil
 }
 
-// isAdminAPIUnavailableErr tells whether err means no response was received from the Kong Admin API:
-// the context was cancelled or timed out, or a transport-level error (dial, connection refused, timeout, TLS)
-// occurred. Errors carrying an HTTP response from the Admin API (e.g. *kong.APIError for a 404) are not
-// considered as such, as they prove the Admin API is reachable.
-func isAdminAPIUnavailableErr(err error) bool {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return true
-	}
-	// *url.Error returned by http.Client.Do implements net.Error as well.
-	var netErr net.Error
-	return errors.As(err, &netErr)
-}
-
 func fillRoute(route *kong.Route, expressionRoutes bool) {
 	if route.HTTPSRedirectStatusCode == nil {
 		route.HTTPSRedirectStatusCode = kong.Int(426)
@@ -284,7 +271,7 @@ func fillPlugin(ctx context.Context, plugin *file.FPlugin, schemas PluginSchemaS
 	}
 	schema, err := schemas.Schema(ctx, *plugin.Name)
 	if err != nil {
-		if isAdminAPIUnavailableErr(err) {
+		if util.IsAdminAPIUnavailableErr(err) {
 			return fmt.Errorf("error retrieving schema for plugin %s: %w: %w", *plugin.Name, ErrAdminAPIUnavailable, err)
 		}
 		return fmt.Errorf("error retrieving schema for plugin %s: %w", *plugin.Name, err)

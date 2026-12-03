@@ -17,6 +17,7 @@ import (
 
 	"github.com/kong/kubernetes-ingress-controller/v3/internal/dataplane/failures"
 	"github.com/kong/kubernetes-ingress-controller/v3/internal/store"
+	"github.com/kong/kubernetes-ingress-controller/v3/internal/util"
 	"github.com/kong/kubernetes-ingress-controller/v3/internal/util/rels"
 )
 
@@ -180,6 +181,17 @@ func (ks *KongState) FillCustomEntities(
 	// Used for fetching entity referred by a custom entity and fill the ID of referred entity.
 	pluginRels := ks.getPluginRelatedEntitiesRef(s, logger, failuresCollector)
 
+	// adminAPIUnavailableErr is set once a schema service call fails because the Kong Admin API could not be
+	// reached. From then on, no more calls are made, and the remaining custom entities are reported as failed
+	// right away, instead of waiting for a timeout of a request made for each of them.
+	var adminAPIUnavailableErr error
+	recordIfAdminAPIUnavailable := func(err error) {
+		if adminAPIUnavailableErr == nil && util.IsAdminAPIUnavailableErr(err) {
+			adminAPIUnavailableErr = err
+			logger.Error(err, "Kong Admin API unavailable, skipping schema fetching and validation of remaining custom entities")
+		}
+	}
+
 	for _, entity := range entities {
 		// reject the custom entity if its type is in "known" entity types that are already processed.
 		if IsKnownEntityType(entity.Spec.EntityType) {
@@ -189,9 +201,18 @@ func (ks *KongState) FillCustomEntities(
 			)
 			continue
 		}
+		if adminAPIUnavailableErr != nil {
+			failuresCollector.PushResourceFailure(
+				fmt.Sprintf("Kong Admin API unavailable, cannot fetch schema or validate entity %s: %v",
+					client.ObjectKeyFromObject(entity), adminAPIUnavailableErr),
+				entity,
+			)
+			continue
+		}
 		// Fetch the entity schema.
 		schema, err := ks.fetchEntitySchema(ctx, schemaService, entity.Spec.EntityType)
 		if err != nil {
+			recordIfAdminAPIUnavailable(err)
 			failuresCollector.PushResourceFailure(
 				fmt.Sprintf("failed to fetch entity schema for entity type %s: %v", entity.Spec.EntityType, err),
 				entity,
@@ -201,6 +222,7 @@ func (ks *KongState) FillCustomEntities(
 
 		valid, msg, err := schemaService.Validate(ctx, kong.EntityType(entity.Spec.EntityType), entity.Spec.Fields)
 		if err != nil {
+			recordIfAdminAPIUnavailable(err)
 			failuresCollector.PushResourceFailure(
 				fmt.Sprintf("failed validating entity %s: %v", client.ObjectKeyFromObject(entity), err), entity,
 			)
@@ -261,7 +283,6 @@ func (ks *KongState) fetchEntitySchema(ctx context.Context, schemaService Schema
 	if ok {
 		return collection.Schema, nil
 	}
-	// Use `context.Background()` here because `BuildKongConfig` does not provide a context.
 	schema, err := schemaService.Get(ctx, entityType)
 	if err != nil {
 		return EntitySchema{}, err

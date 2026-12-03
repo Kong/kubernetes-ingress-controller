@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/go-logr/logr"
 	"github.com/kong/go-database-reconciler/pkg/dump"
@@ -39,6 +40,9 @@ type DefaultKongLastGoodConfigFetcher struct {
 	workspace string
 	// licenseGetter is an optional license provider.
 	licenseGetter license.Getter
+	// gatewayRequestTimeout bounds the time spent fetching the configuration from a single gateway.
+	// Zero means no timeout.
+	gatewayRequestTimeout time.Duration
 }
 
 func NewDefaultKongLastGoodConfigFetcher(fillIDs bool, workspace string) *DefaultKongLastGoodConfigFetcher {
@@ -47,6 +51,13 @@ func NewDefaultKongLastGoodConfigFetcher(fillIDs bool, workspace string) *Defaul
 		fillIDs:   fillIDs,
 		workspace: workspace,
 	}
+}
+
+// WithGatewayRequestTimeout sets the maximum time spent fetching the configuration from a single gateway, so that
+// an unreachable gateway does not block fetching from the others (and the caller) for an unbounded amount of time.
+func (cf *DefaultKongLastGoodConfigFetcher) WithGatewayRequestTimeout(timeout time.Duration) *DefaultKongLastGoodConfigFetcher {
+	cf.gatewayRequestTimeout = timeout
+	return cf
 }
 
 // InjectLicenseGetter adds a license getter to the config fetcher.
@@ -122,19 +133,11 @@ func (cf *DefaultKongLastGoodConfigFetcher) TryFetchingValidConfigFromGateways(
 		// Copy the dump configuration and add custom entity types to fetch config with custom entities.
 		config := cf.config
 		config.CustomEntityTypes = customEntityTypes
-		rs, err := cf.getKongRawState(ctx, client.AdminAPIClient(), config)
+		rs, status, err := cf.fetchFromGateway(ctx, client, config)
 		if err != nil {
 			errs = errors.Join(errs, err)
 		}
-		if rs == nil {
-			errs = errors.Join(errs, fmt.Errorf("failed to fetch configuration from %q, got nil kong raw state", client.BaseRootURL()))
-			continue
-		}
-		status, err := cf.getKongStatus(ctx, client.AdminAPIClient())
-		if err != nil {
-			errs = errors.Join(errs, err)
-		}
-		if status == nil {
+		if rs == nil || status == nil {
 			continue
 		}
 
@@ -157,6 +160,35 @@ func (cf *DefaultKongLastGoodConfigFetcher) TryFetchingValidConfigFromGateways(
 		return nil
 	}
 	return errs
+}
+
+// fetchFromGateway fetches the raw state and the status of a single gateway, bounded by gatewayRequestTimeout if set.
+// The status is fetched only if the raw state was fetched successfully.
+func (cf *DefaultKongLastGoodConfigFetcher) fetchFromGateway(
+	ctx context.Context,
+	client *adminapi.Client,
+	config dump.Config,
+) (*utils.KongRawState, *kong.Status, error) {
+	if cf.gatewayRequestTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, cf.gatewayRequestTimeout)
+		defer cancel()
+	}
+
+	var errs error
+	rs, err := cf.getKongRawState(ctx, client.AdminAPIClient(), config)
+	if err != nil {
+		errs = errors.Join(errs, err)
+	}
+	if rs == nil {
+		errs = errors.Join(errs, fmt.Errorf("failed to fetch configuration from %q, got nil kong raw state", client.BaseRootURL()))
+		return nil, nil, errs
+	}
+	status, err := cf.getKongStatus(ctx, client.AdminAPIClient())
+	if err != nil {
+		errs = errors.Join(errs, err)
+	}
+	return rs, status, errs
 }
 
 func (cf *DefaultKongLastGoodConfigFetcher) getKongRawState(ctx context.Context, client *kong.Client, config dump.Config) (*utils.KongRawState, error) {

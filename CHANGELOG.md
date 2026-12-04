@@ -140,6 +140,21 @@ Adding a new version? You'll need three changes:
 - [0.0.5](#005)
 - [0.0.4 and prior](#004-and-prior)
 
+## Unreleased
+
+### Fixed
+
+- Stop the configuration update from stalling for a long time when a Kong
+  Gateway's Admin API is unreachable. Generating the configuration used to fetch
+  the schema of every plugin and `KongCustomEntity` with its own request, one
+  after another, so with a gateway down each one waited for the connection
+  timeout and a configuration with many plugins could take hours to fail. Now
+  KIC stops at the first request that gets no response from the Admin API, and
+  requests made while generating the configuration, translating
+  `KongCustomEntity` objects and fetching the last valid configuration from the
+  gateways are bounded by `--proxy-timeout-seconds`.
+  [#8166](https://github.com/Kong/kubernetes-ingress-controller/pull/8166)
+
 ## [3.5.15]
 
 > Release date: 2026-11-20

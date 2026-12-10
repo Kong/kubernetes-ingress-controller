@@ -32,7 +32,7 @@ spec:
     spec:
       containers:
       - name: postgres
-        image: postgres:16
+        image: postgres:16 # renovate: datasource=docker versioning=docker depName=postgres@regenerate packageName=postgres
         volumeMounts:
         - name: datadir
           mountPath: /var/lib/postgresql/data

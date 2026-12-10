@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
       - name: echo-1
-        image: kong/go-echo:0.6.1
+        image: kong/go-echo:0.6.1 # renovate: datasource=docker versioning=docker depName=kong/go-echo
         env:
           - name: POD_NAME
             valueFrom:
@@ -64,7 +64,7 @@ spec:
     spec:
       containers:
       - name: echo-2
-        image: kong/go-echo:0.6.1
+        image: kong/go-echo:0.6.1 # renovate: datasource=docker versioning=docker depName=kong/go-echo
         env:
           - name: POD_NAME
             valueFrom:

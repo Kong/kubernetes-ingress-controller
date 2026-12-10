@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: goecho
-        image: kong/go-echo:0.6.1
+        image: kong/go-echo:0.6.1 # renovate: datasource=docker versioning=docker depName=kong/go-echo
         ports:
         - containerPort: 443
         env:

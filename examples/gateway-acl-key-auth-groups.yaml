@@ -79,7 +79,7 @@ spec:
     spec:
       containers:
       - name: echo
-        image: kong/go-echo:0.6.1
+        image: kong/go-echo:0.6.1 # renovate: datasource=docker versioning=docker depName=kong/go-echo
         env:
           - name: POD_NAME
             valueFrom:
@@ -125,7 +125,7 @@ spec:
     spec:
       containers:
       - name: httpbin
-        image: kong/httpbin:0.2.3
+        image: kong/httpbin:0.2.3 # renovate: datasource=docker versioning=docker depName=kong/httpbin
         ports:
         - containerPort: 80
 ---

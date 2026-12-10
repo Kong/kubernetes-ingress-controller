@@ -24,7 +24,7 @@ spec:
         app: hasura
     spec:
       containers:
-      - image: hasura/graphql-engine:v2.51.9
+      - image: hasura/graphql-engine:v2.51.9 # renovate: datasource=docker versioning=docker depName=hasura/graphql-engine
         imagePullPolicy: IfNotPresent
         name: hasura
         env:
@@ -41,7 +41,7 @@ spec:
           containerPort: 8080
           protocol: TCP
         resources: {}
-      - image: postgres:16
+      - image: postgres:16 # renovate: datasource=docker versioning=docker depName=postgres
         name: postgres
         env:
         - name: POSTGRES_USER

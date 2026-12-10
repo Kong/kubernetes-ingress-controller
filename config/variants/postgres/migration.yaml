@@ -12,6 +12,18 @@ spec:
       initContainers:
       - name: wait-for-postgres
         image: kong-placeholder:placeholder
+        securityContext:
+          # Kong images declare a non-numeric USER (kong, UID/GID 1001), so the UID must be
+          # set explicitly for the kubelet to verify runAsNonRoot.
+          runAsNonRoot: true
+          runAsUser: 1001
+          runAsGroup: 1001
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
         env:
         - name: KONG_PG_HOST
           value: postgres
@@ -21,6 +33,16 @@ spec:
       containers:
       - name: kong-migrations
         image: kong-placeholder:placeholder
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1001
+          runAsGroup: 1001
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
         env:
         - name: KONG_PG_PASSWORD
           value: kong

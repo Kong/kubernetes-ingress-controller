@@ -176,7 +176,7 @@ spec:
     spec:
       containers:
         - name: nginx
-          image: nginx:alpine
+          image: nginx:1.31.11-alpine # renovate: datasource=docker versioning=docker depName=nginx
           ports:
             - containerPort: 80
           volumeMounts:

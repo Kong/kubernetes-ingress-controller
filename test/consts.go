@@ -24,9 +24,14 @@ const (
 	EchoHTTPPort  = 1027
 	EchoHTTPSPort = 1028
 
+	// NginxImage is the container image name we use for deploying a plain nginx HTTP server.
+	// renovate: datasource=docker depName=nginx versioning=docker
+	NginxImage = "nginx:1.31.11"
+
 	// GRPCBinImage is the container image name we use for deploying the "grpcbin" GRPC testing tool.
 	// See: https://github.com/Kong/grpcbin
-	GRPCBinImage = "kong/grpcbin:latest"
+	// renovate: datasource=docker depName=kong/grpcbin versioning=docker
+	GRPCBinImage = "kong/grpcbin:2026.12.01"
 
 	GRPCBinPort  int32 = 9000
 	GRPCSBinPort int32 = 9001

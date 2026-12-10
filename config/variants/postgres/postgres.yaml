@@ -32,7 +32,7 @@ spec:
     spec:
       containers:
       - name: postgres
-        image: postgres:9.5
+        image: postgres:16
         volumeMounts:
         - name: datadir
           mountPath: /var/lib/postgresql/data

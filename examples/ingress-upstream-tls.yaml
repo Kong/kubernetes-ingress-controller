@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: goecho
-        image: kong/go-echo:0.5.0
+        image: kong/go-echo:0.6.1
         ports:
         - containerPort: 443
         env:

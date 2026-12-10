@@ -77,7 +77,7 @@ spec:
     spec:
       containers:
       - name: echo
-        image: kong/go-echo:0.5.0
+        image: kong/go-echo:0.6.1
         env:
           - name: POD_NAME
             valueFrom:
@@ -123,7 +123,7 @@ spec:
     spec:
       containers:
       - name: httpbin
-        image: kong/httpbin:0.2.1
+        image: kong/httpbin:0.2.3
         ports:
         - containerPort: 80
 ---

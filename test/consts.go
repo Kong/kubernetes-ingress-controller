@@ -6,7 +6,7 @@ const (
 	// HTTPBinImage is the container image name we use for deploying the "httpbin" HTTP testing tool.
 	// If you need a simple HTTP server for tests you're writing, use this and check the documentation.
 	// See: https://github.com/kong/httpbin
-	HTTPBinImage = "kong/httpbin:0.1.0"
+	HTTPBinImage = "kong/httpbin:0.2.3"
 	HTTPBinPort  = 80
 
 	// EchoImage works with TCP, UDP, HTTP, TLS and responds with basic information about its environment and echo
@@ -16,7 +16,7 @@ const (
 	// In namespace foo.
 	// With IP address 10.244.0.13.
 	// See: http://github.com/kong/go-echo
-	EchoImage     = "kong/go-echo:0.5.0"
+	EchoImage     = "kong/go-echo:0.6.1"
 	EchoTCPPort   = 1025
 	EchoUDPPort   = 1026
 	EchoHTTPPort  = 1027

@@ -43,6 +43,18 @@ spec:
       containers:
       - name: proxy
         image: kong-placeholder:placeholder # This is replaced by the config/image.yaml component
+        securityContext:
+          # Kong images declare a non-numeric USER (kong, UID/GID 1001), so the UID must be
+          # set explicitly for the kubelet to verify runAsNonRoot.
+          runAsNonRoot: true
+          runAsUser: 1001
+          runAsGroup: 1001
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
         env:
           # servers
         - name: KONG_PROXY_LISTEN
@@ -133,6 +145,16 @@ spec:
               fieldPath: metadata.namespace
         image: kic-placeholder:placeholder # This is replaced by the config/image.yaml component
         imagePullPolicy: IfNotPresent
+        securityContext:
+          # The KIC images declare a numeric non-root USER, so runAsUser is
+          # intentionally not set (the debug image runs as a different UID).
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
         ports:
         - name: webhook
           containerPort: 8080

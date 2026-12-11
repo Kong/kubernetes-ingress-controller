@@ -4057,6 +4057,16 @@ spec:
           periodSeconds: 10
           successThreshold: 1
           timeoutSeconds: 1
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 1001
+          runAsNonRoot: true
+          runAsUser: 1001
+          seccompProfile:
+            type: RuntimeDefault
       - env:
         - name: CONTROLLER_KONG_ADMIN_TOKEN
           valueFrom:
@@ -4112,6 +4122,14 @@ spec:
           periodSeconds: 10
           successThreshold: 1
           timeoutSeconds: 1
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
         volumeMounts:
         - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
           name: kong-serviceaccount-token
@@ -4136,6 +4154,16 @@ spec:
           value: kong
         image: kong/kong-gateway:3.16
         name: wait-for-migrations
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 1001
+          runAsNonRoot: true
+          runAsUser: 1001
+          seccompProfile:
+            type: RuntimeDefault
       serviceAccountName: kong-serviceaccount
       volumes:
       - name: kong-serviceaccount-token
@@ -4186,10 +4214,22 @@ spec:
         name: postgres
         ports:
         - containerPort: 5432
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 999
+          runAsNonRoot: true
+          runAsUser: 999
+          seccompProfile:
+            type: RuntimeDefault
         volumeMounts:
         - mountPath: /var/lib/postgresql/data
           name: datadir
           subPath: pgdata
+      securityContext:
+        fsGroup: 999
       terminationGracePeriodSeconds: 60
   volumeClaimTemplates:
   - metadata:
@@ -4235,6 +4275,16 @@ spec:
           value: "5432"
         image: kong/kong-gateway:3.16
         name: kong-migrations
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 1001
+          runAsNonRoot: true
+          runAsUser: 1001
+          seccompProfile:
+            type: RuntimeDefault
       imagePullSecrets:
       - name: kong-enterprise-edition-docker
       initContainers:
@@ -4250,6 +4300,16 @@ spec:
           value: "5432"
         image: kong/kong-gateway:3.16
         name: wait-for-postgres
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 1001
+          runAsNonRoot: true
+          runAsUser: 1001
+          seccompProfile:
+            type: RuntimeDefault
       restartPolicy: OnFailure
 ---
 apiVersion: networking.k8s.io/v1

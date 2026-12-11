@@ -33,7 +33,7 @@ spec:
         app: grpcbin-via-https
     spec:
       containers:
-      - image: kong/grpcbin
+      - image: kong/grpcbin:2026.12.01 # renovate: datasource=docker versioning=docker depName=kong/grpcbin
         name: grpcbin-via-https
         ports:
         - containerPort: 9001

@@ -6,7 +6,8 @@ const (
 	// HTTPBinImage is the container image name we use for deploying the "httpbin" HTTP testing tool.
 	// If you need a simple HTTP server for tests you're writing, use this and check the documentation.
 	// See: https://github.com/kong/httpbin
-	HTTPBinImage = "kong/httpbin:0.1.0"
+	// renovate: datasource=docker depName=kong/httpbin versioning=docker
+	HTTPBinImage = "kong/httpbin:0.2.3"
 	HTTPBinPort  = 80
 
 	// EchoImage works with TCP, UDP, HTTP, TLS and responds with basic information about its environment and echo
@@ -16,15 +17,21 @@ const (
 	// In namespace foo.
 	// With IP address 10.244.0.13.
 	// See: http://github.com/kong/go-echo
-	EchoImage     = "kong/go-echo:0.5.0"
+	// renovate: datasource=docker depName=kong/go-echo versioning=docker
+	EchoImage     = "kong/go-echo:0.6.1"
 	EchoTCPPort   = 1025
 	EchoUDPPort   = 1026
 	EchoHTTPPort  = 1027
 	EchoHTTPSPort = 1028
 
+	// NginxImage is the container image name we use for deploying a plain nginx HTTP server.
+	// renovate: datasource=docker depName=nginx versioning=docker
+	NginxImage = "nginx:1.31.11"
+
 	// GRPCBinImage is the container image name we use for deploying the "grpcbin" GRPC testing tool.
 	// See: https://github.com/Kong/grpcbin
-	GRPCBinImage = "kong/grpcbin:latest"
+	// renovate: datasource=docker depName=kong/grpcbin versioning=docker
+	GRPCBinImage = "kong/grpcbin:2026.12.01"
 
 	GRPCBinPort  int32 = 9000
 	GRPCSBinPort int32 = 9001

@@ -85,7 +85,7 @@ spec:
           value: /etc/certs/tls.crt
         - name: TLS_KEY_FILE
           value: /etc/certs/tls.key
-        image: kong/go-echo:0.5.0
+        image: kong/go-echo:0.6.1 # renovate: datasource=docker versioning=docker depName=kong/go-echo
         imagePullPolicy: IfNotPresent
         name: goecho
         ports:

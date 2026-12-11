@@ -103,7 +103,7 @@ spec:
         app: httpbin
     spec:
       containers:
-      - image: docker.io/kennethreitz/httpbin
+      - image: kong/httpbin:0.2.3 # renovate: datasource=docker versioning=docker depName=kong/httpbin
         name: httpbin
         ports:
         - containerPort: 80
@@ -142,7 +142,7 @@ spec:
         app: httpbin
     spec:
       containers:
-      - image: docker.io/kennethreitz/httpbin
+      - image: kong/httpbin:0.2.3 # renovate: datasource=docker versioning=docker depName=kong/httpbin
         name: httpbin
         ports:
         - containerPort: 80

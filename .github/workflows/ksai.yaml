@@ -1,0 +1,15 @@
+---
+name: KSAI
+
+permissions: {}
+
+on:  # yamllint disable-line rule:truthy
+  workflow_dispatch: {}
+
+jobs:
+  ksai:
+    name: run
+    uses: Kong/ksai-public/.github/workflows/ksai.yml@2d136ab3a074378fe231d9ca8bd5a9bb7d3f607c # v5.2.2
+    permissions:
+      contents: read   # checked out by every command; a push uses the token CP mints
+      id-token: write  # mint the GitHub OIDC token for the Kong gateway

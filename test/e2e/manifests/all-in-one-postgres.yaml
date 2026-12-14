@@ -4119,7 +4119,7 @@ spec:
           value: kong
         - name: PGDATA
           value: /var/lib/postgresql/data/pgdata
-        image: postgres:9.5
+        image: postgres:16
         name: postgres
         ports:
         - containerPort: 5432

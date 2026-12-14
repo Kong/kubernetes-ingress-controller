@@ -375,7 +375,7 @@ func TestHTTPRouteMultipleServices(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Log("deploying an extra minimal HTTP container deployment to test multiple backendRefs")
-	container2 := generators.NewContainer("nginx", "nginx", 80)
+	container2 := generators.NewContainer("nginx", test.NginxImage, 80)
 	deployment2 := generators.NewDeploymentForContainer(container2)
 	deployment2, err = env.Cluster().Client().AppsV1().Deployments(ns.Name).Create(ctx, deployment2, metav1.CreateOptions{})
 	require.NoError(t, err)

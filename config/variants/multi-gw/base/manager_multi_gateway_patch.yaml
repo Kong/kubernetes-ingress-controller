@@ -8,6 +8,11 @@ metadata:
 spec:
   template:
     spec:
+      volumes:
+      # The proxy container is removed from this Deployment (remove_proxy_container.yaml)
+      # and runs in proxy-kong instead, so the Kong prefix volume is unused here.
+      - name: kong-prefix-dir
+        $patch: delete
       containers:
       - name: ingress-controller
         env:

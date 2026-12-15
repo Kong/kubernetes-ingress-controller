@@ -3941,6 +3941,8 @@ spec:
           value: postgres
         - name: KONG_PG_PASSWORD
           value: kong
+        - name: KONG_PREFIX
+          value: /kong_prefix/
         - name: KONG_PROXY_LISTEN
           value: 0.0.0.0:8000 reuseport backlog=16384, 0.0.0.0:8443 http2 ssl reuseport
             backlog=16384
@@ -4011,11 +4013,14 @@ spec:
           capabilities:
             drop:
             - ALL
-          runAsGroup: 1001
+          runAsGroup: 1000
           runAsNonRoot: true
-          runAsUser: 1001
+          runAsUser: 1000
           seccompProfile:
             type: RuntimeDefault
+        volumeMounts:
+        - mountPath: /kong_prefix/
+          name: kong-prefix-dir
       - env:
         - name: CONTROLLER_KONG_ADMIN_URL
           value: https://127.0.0.1:8444
@@ -4085,6 +4090,8 @@ spec:
         - while true; do kong migrations list; if [[ 0 -eq $? ]]; then exit 0; fi;
           sleep 2;  done;
         env:
+        - name: KONG_PREFIX
+          value: /kong_prefix/
         - name: KONG_PG_HOST
           value: postgres
         - name: KONG_PG_PASSWORD
@@ -4096,11 +4103,14 @@ spec:
           capabilities:
             drop:
             - ALL
-          runAsGroup: 1001
+          runAsGroup: 1000
           runAsNonRoot: true
-          runAsUser: 1001
+          runAsUser: 1000
           seccompProfile:
             type: RuntimeDefault
+        volumeMounts:
+        - mountPath: /kong_prefix/
+          name: kong-prefix-dir
       serviceAccountName: kong-serviceaccount
       volumes:
       - name: kong-serviceaccount-token
@@ -4120,6 +4130,8 @@ spec:
                   apiVersion: v1
                   fieldPath: metadata.namespace
                 path: namespace
+      - emptyDir: {}
+        name: kong-prefix-dir
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -4194,6 +4206,8 @@ spec:
         - -c
         - kong migrations bootstrap && kong migrations up && kong migrations finish
         env:
+        - name: KONG_PREFIX
+          value: /kong_prefix/
         - name: KONG_PG_PASSWORD
           value: kong
         - name: KONG_PG_HOST
@@ -4207,11 +4221,14 @@ spec:
           capabilities:
             drop:
             - ALL
-          runAsGroup: 1001
+          runAsGroup: 1000
           runAsNonRoot: true
-          runAsUser: 1001
+          runAsUser: 1000
           seccompProfile:
             type: RuntimeDefault
+        volumeMounts:
+        - mountPath: /kong_prefix/
+          name: kong-prefix-dir
       initContainers:
       - command:
         - /bin/bash
@@ -4230,12 +4247,15 @@ spec:
           capabilities:
             drop:
             - ALL
-          runAsGroup: 1001
+          runAsGroup: 1000
           runAsNonRoot: true
-          runAsUser: 1001
+          runAsUser: 1000
           seccompProfile:
             type: RuntimeDefault
       restartPolicy: OnFailure
+      volumes:
+      - emptyDir: {}
+        name: kong-prefix-dir
 ---
 apiVersion: networking.k8s.io/v1
 kind: IngressClass

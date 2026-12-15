@@ -40,22 +40,32 @@ spec:
                       apiVersion: v1
                       fieldPath: metadata.namespace
                     path: namespace
+      # Writable Kong prefix (nginx.conf, pids, sockets). Using an emptyDir instead of
+      # the image's /usr/local/kong keeps Kong independent of the image's kong UID.
+      - name: kong-prefix-dir
+        emptyDir: {}
       containers:
       - name: proxy
         image: kong-placeholder:placeholder # This is replaced by the config/image.yaml component
         securityContext:
-          # Kong images declare a non-numeric USER (kong, UID/GID 1001), so the UID must be
-          # set explicitly for the kubelet to verify runAsNonRoot.
+          # Kong images declare a non-numeric USER (kong) whose UID depends on the
+          # image's base OS (1000 or 1001), so set it explicitly for the kubelet to
+          # verify runAsNonRoot. Any UID works because the prefix is an emptyDir.
           runAsNonRoot: true
-          runAsUser: 1001
-          runAsGroup: 1001
+          runAsUser: 1000
+          runAsGroup: 1000
           allowPrivilegeEscalation: false
           capabilities:
             drop:
             - ALL
           seccompProfile:
             type: RuntimeDefault
+        volumeMounts:
+        - name: kong-prefix-dir
+          mountPath: /kong_prefix/
         env:
+        - name: KONG_PREFIX
+          value: /kong_prefix/
           # servers
         - name: KONG_PROXY_LISTEN
           value: 0.0.0.0:8000 reuseport backlog=16384, 0.0.0.0:8443 http2 ssl reuseport backlog=16384

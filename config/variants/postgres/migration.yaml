@@ -9,15 +9,21 @@ spec:
     metadata:
       name: kong-migrations
     spec:
+      volumes:
+      # Writable Kong prefix. Using an emptyDir instead of the image's
+      # /usr/local/kong keeps Kong independent of the image's kong UID.
+      - name: kong-prefix-dir
+        emptyDir: {}
       initContainers:
       - name: wait-for-postgres
         image: kong-placeholder:placeholder
         securityContext:
-          # Kong images declare a non-numeric USER (kong, UID/GID 1001), so the UID must be
-          # set explicitly for the kubelet to verify runAsNonRoot.
+          # Kong images declare a non-numeric USER (kong) whose UID depends on the
+          # image's base OS (1000 or 1001), so set it explicitly for the kubelet to
+          # verify runAsNonRoot. This container only runs bash, not kong.
           runAsNonRoot: true
-          runAsUser: 1001
-          runAsGroup: 1001
+          runAsUser: 1000
+          runAsGroup: 1000
           allowPrivilegeEscalation: false
           capabilities:
             drop:
@@ -34,16 +40,22 @@ spec:
       - name: kong-migrations
         image: kong-placeholder:placeholder
         securityContext:
+          # Any UID works because the prefix is an emptyDir (see above).
           runAsNonRoot: true
-          runAsUser: 1001
-          runAsGroup: 1001
+          runAsUser: 1000
+          runAsGroup: 1000
           allowPrivilegeEscalation: false
           capabilities:
             drop:
             - ALL
           seccompProfile:
             type: RuntimeDefault
+        volumeMounts:
+        - name: kong-prefix-dir
+          mountPath: /kong_prefix/
         env:
+        - name: KONG_PREFIX
+          value: /kong_prefix/
         - name: KONG_PG_PASSWORD
           value: kong
         - name: KONG_PG_HOST

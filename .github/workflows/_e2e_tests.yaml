@@ -186,11 +186,39 @@ jobs:
       # and gateway. Hence when that's set to true we try to load the Gateway
       # image which is available in the external container image registry but not
       # locally and that fails.
+      #
+      # For multi-arch images, pull only the runner's platform manifest by digest and tag it
+      # with the original name. With Docker's containerd image store, `docker pull <tag>`
+      # keeps the whole multi-arch index but only the runner's platform content, so the
+      # `docker save` done by `kind load docker-image` exports an index referencing missing
+      # platforms and kind's `ctr images import --all-platforms` fails with
+      # "content digest ... not found".
       - name: Pull Gateway image for tests
         if: ${{ inputs.kong-image != '' && inputs.load-local-image }}
         env:
           KONG_IMAGE: ${{ inputs.kong-image }}
-        run: docker pull "$KONG_IMAGE"
+        run: |
+          case "$(docker info --format '{{.Architecture}}')" in
+            x86_64|amd64) arch=amd64 ;;
+            aarch64|arm64) arch=arm64 ;;
+            *) arch="" ;;
+          esac
+          digest=""
+          if [ -n "$arch" ]; then
+            digest=$(docker buildx imagetools inspect "$KONG_IMAGE" --format '{{json .Manifest}}' \
+              | jq -r --arg arch "$arch" '.manifests[]? | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' \
+              | head -n 1)
+          fi
+          if [ -n "$digest" ]; then
+            repo="${KONG_IMAGE%:*}"
+            echo "Pulling linux/${arch} manifest ${digest} of multi-arch image ${KONG_IMAGE}"
+            docker pull "${repo}@${digest}"
+            docker tag "${repo}@${digest}" "$KONG_IMAGE"
+          else
+            echo "No linux/${arch} entry in a manifest index for ${KONG_IMAGE}, pulling it as is"
+            docker pull "$KONG_IMAGE"
+          fi
+          docker image inspect "$KONG_IMAGE" --format 'Using {{.Id}} for {{index .RepoTags 0}}'
 
       - uses: jdx/mise-action@5ac50f778e26fac95da98d50503682459e86d566 # v3.2.0
         with:

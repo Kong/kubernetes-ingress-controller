@@ -30,9 +30,24 @@ spec:
       labels:
         app: postgres
     spec:
+      securityContext:
+        # Make the data volume writable by the postgres user (UID/GID 999).
+        fsGroup: 999
       containers:
       - name: postgres
         image: postgres:16 # renovate: datasource=docker versioning=docker depName=postgres@regenerate packageName=postgres
+        securityContext:
+          # Run directly as the image's postgres user instead of letting the
+          # entrypoint start as root and step down.
+          runAsNonRoot: true
+          runAsUser: 999
+          runAsGroup: 999
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
         volumeMounts:
         - name: datadir
           mountPath: /var/lib/postgresql/data

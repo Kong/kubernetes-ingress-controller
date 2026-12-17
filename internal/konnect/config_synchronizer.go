@@ -92,7 +92,7 @@ func NewConfigSynchronizer(p ConfigSynchronizerParams) *ConfigSynchronizer {
 	if p.SynchronizerID == "" {
 		p.SynchronizerID = uuid.NewString()
 	}
-	// defaultGenerationTimeout is the default timeout for generating the configuration to be uploaded to Konnect.
+
 	defaultGenerationTimeout := 30 * time.Second
 	if p.GenerationTimeout == 0 {
 		p.GenerationTimeout = defaultGenerationTimeout

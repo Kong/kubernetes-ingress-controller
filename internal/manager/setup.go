@@ -528,7 +528,7 @@ func setupKonnectConfigSynchronizerWithMgr(
 			ConfigChangeDetector:   sendconfig.NewKonnectConfigurationChangeDetector(),
 			ConfigStatusNotifier:   configStatusNotifier,
 			MetricsRecorder:        metricsRecorder,
-			GenerationTimeout:      time.Duration(cfg.ProxyTimeoutSeconds) * time.Second,
+			GenerationTimeout:      time.Duration(cfg.ProxyTimeoutSeconds * float32(time.Second)),
 		},
 	)
 	err := mgr.Add(s)

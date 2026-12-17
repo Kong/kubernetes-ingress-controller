@@ -187,7 +187,11 @@ func (s *ConfigSynchronizer) currentContent(ctx context.Context) (TargetContent,
 		ExpressionRoutes: s.kongConfig.ExpressionRoutes,
 		PluginSchemas:    s.konnectAdminClient.PluginSchemaStore(),
 	}
-	content, err := deckgen.ToDeckContent(ctx, s.logger, ks, deckGenParams)
+	// Bound the requests made while generating the content, so that an unresponsive Konnect
+	// Admin API cannot stall the synchronization loop.
+	generationCtx, cancelGeneration := context.WithTimeout(ctx, 30*time.Second)
+	defer cancelGeneration()
+	content, err := deckgen.ToDeckContent(generationCtx, s.logger, ks, deckGenParams)
 	if err != nil {
 		return TargetContent{}, false, fmt.Errorf("failed to generate deck content: %w", err)
 	}

@@ -43,7 +43,8 @@ type ConfigSynchronizer struct {
 	configStatusNotifier   clients.ConfigStatusNotifier
 
 	syncTicker Ticker
-
+	// generationTimeout is the timeout for generating the configuration to be uploaded to Konnect.
+	generationTimeout      time.Duration
 	konnectAdminClient     *adminapi.KonnectClient
 	konnectAdminClientLock sync.RWMutex
 
@@ -84,17 +85,24 @@ type ConfigSynchronizerParams struct {
 	ConfigStatusNotifier   clients.ConfigStatusNotifier
 	MetricsRecorder        metrics.Recorder
 	SynchronizerID         string
+	GenerationTimeout      time.Duration
 }
 
 func NewConfigSynchronizer(p ConfigSynchronizerParams) *ConfigSynchronizer {
 	if p.SynchronizerID == "" {
 		p.SynchronizerID = uuid.NewString()
 	}
+	// defaultGenerationTimeout is the default timeout for generating the configuration to be uploaded to Konnect.
+	defaultGenerationTimeout := 30 * time.Second
+	if p.GenerationTimeout == 0 {
+		p.GenerationTimeout = defaultGenerationTimeout
+	}
 	return &ConfigSynchronizer{
 		logger:                 p.Logger.WithValues("synchronizerID", p.SynchronizerID),
 		kongConfig:             p.KongConfig,
 		syncTicker:             p.ConfigUploadTicker,
 		konnectClientFactory:   p.KonnectClientFactory,
+		generationTimeout:      p.GenerationTimeout,
 		updateStrategyResolver: p.UpdateStrategyResolver,
 		configChangeDetector:   p.ConfigChangeDetector,
 		configStatusNotifier:   p.ConfigStatusNotifier,
@@ -189,7 +197,7 @@ func (s *ConfigSynchronizer) currentContent(ctx context.Context) (TargetContent,
 	}
 	// Bound the requests made while generating the content, so that an unresponsive Konnect
 	// Admin API cannot stall the synchronization loop.
-	generationCtx, cancelGeneration := context.WithTimeout(ctx, 30*time.Second)
+	generationCtx, cancelGeneration := context.WithTimeout(ctx, s.generationTimeout)
 	defer cancelGeneration()
 	content, err := deckgen.ToDeckContent(generationCtx, s.logger, ks, deckGenParams)
 	if err != nil {
@@ -239,6 +247,7 @@ func (s *ConfigSynchronizer) handleConfigSynchronizationTick(ctx context.Context
 	targetCfg, ok, err := s.currentContent(ctx)
 	if err != nil {
 		logger.Error(err, "Failed to generate configuration, skipping Konnect configuration synchronization")
+		s.configStatusNotifier.NotifyKonnectConfigStatus(ctx, clients.KonnectConfigUploadStatus{Failed: true})
 		return
 	}
 	if !ok {

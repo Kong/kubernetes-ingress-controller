@@ -85,11 +85,14 @@ func TestManager_NoLeakedGoroutinesAfterContextCancellation(t *testing.T) {
 	t.Cleanup(func() {
 		ts.Stop(t)
 		t.Logf("Checking for goroutine leaks")
-		// Ignore leaks in controller-runtime/manager before the issue fixed:
-		// https://github.com/kubernetes-sigs/controller-runtime/issues/3218
-		ignoreManagerReconcile := goleak.IgnoreTopFunction("sigs.k8s.io/controller-runtime/pkg/manager.(*runnableGroup).reconcile.func1")
-		ignoreManagerEnagageProcedure := goleak.IgnoreAnyFunction("sigs.k8s.io/controller-runtime/pkg/manager.(*controllerManager).engageStopProcedure.func3.(*runnableGroup).StopAndWait.3.2")
-		goleak.VerifyNone(t, ignoreManagerReconcile, ignoreManagerEnagageProcedure)
+		// Some goroutines exit asynchronously after the manager has stopped, e.g. client-go workqueue's
+		// updateUnfinishedWorkLoop notices the queue shutdown only on its next tick (every 500ms), which is
+		// longer than goleak's built-in retry window (~0.5s). Give them time to exit before reporting leaks.
+		deadline := time.Now().Add(consts.DefaultGracefulShutdownTimeout)
+		for goleak.Find() != nil && time.Now().Before(deadline) {
+			time.Sleep(100 * time.Millisecond)
+		}
+		goleak.VerifyNone(t)
 	})
 
 	scheme := Scheme(t, WithKong)
@@ -110,10 +113,16 @@ func TestManager_NoLeakedGoroutinesAfterContextCancellation(t *testing.T) {
 		WithDiagnosticsServer(diagnosticsServerPort),
 		WithAdmissionWebhookEnabled(webhookKey, webhookCert, webhookServerPort),
 		WithTelemetry(ts.Endpoint(), 100*time.Millisecond),
+		// A non-zero graceful shutdown timeout (WithDefaultEnvTestsConfig sets 0) makes the manager wait for all
+		// runnables to exit and drain their errors before Run returns. With 0, controller-runtime (< v0.22) leaves
+		// runnables blocked on sending errors and goroutines waiting for them forever:
+		// https://github.com/kubernetes-sigs/controller-runtime/issues/3218
+		// It must be passed after WithDefaultEnvTestsConfig to take effect.
+		WithGracefulShutdownTimeout(consts.DefaultGracefulShutdownTimeout),
 	)
+	runErr := make(chan error, 1)
 	go func() {
-		err := m.Run(ctx)
-		require.NoError(t, err)
+		runErr <- m.Run(ctx)
 	}()
 
 	t.Log("Waiting for the manager to become ready")
@@ -141,5 +150,10 @@ func TestManager_NoLeakedGoroutinesAfterContextCancellation(t *testing.T) {
 	t.Logf("Waiting for the manager to stop gracefully, this should happen within %f seconds",
 		consts.DefaultGracefulShutdownTimeout.Seconds(),
 	)
-	<-time.After(consts.DefaultGracefulShutdownTimeout)
+	select {
+	case err := <-runErr:
+		require.NoError(t, err)
+	case <-time.After(2 * consts.DefaultGracefulShutdownTimeout):
+		require.Fail(t, "manager did not stop in time after context cancellation")
+	}
 }

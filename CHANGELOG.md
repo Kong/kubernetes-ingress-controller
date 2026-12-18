@@ -152,6 +152,7 @@ Adding a new version? You'll need three changes:
   `KongCustomEntity` objects and fetching the last valid configuration from the
   gateways are bounded by `--proxy-timeout-seconds`.
   [#8166](https://github.com/Kong/kubernetes-ingress-controller/pull/8166)
+  [#8183](https://github.com/Kong/kubernetes-ingress-controller/pull/8183)
 
 ## [3.5.15]
 

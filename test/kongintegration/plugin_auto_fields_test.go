@@ -237,7 +237,7 @@ func buildContentFromFixture(
 	result := translatorInstance.BuildKongConfig() //nolint:contextcheck
 	require.Empty(t, result.TranslationFailures)
 
-	return deckgen.ToDeckContent(
+	content, err := deckgen.ToDeckContent(
 		ctx,
 		logger,
 		result.KongState,
@@ -245,6 +245,8 @@ func buildContentFromFixture(
 			PluginSchemas: adminClient.PluginSchemaStore(),
 		},
 	)
+	require.NoError(t, err)
+	return content
 }
 
 func assertNoAutoFields(t *testing.T, content any, fieldNames []string) {

@@ -37,6 +37,12 @@ func WithPprofHandler() DiagnosticsServerOption {
 	return func(s *DiagnosticsServer) {
 		s.pprofMux = http.NewServeMux()
 		s.pprofMux.HandleFunc("/", pprof.Index)
+		s.pprofMux.Handle("/allocs", pprof.Handler("allocs"))
+		s.pprofMux.Handle("/block", pprof.Handler("block"))
+		s.pprofMux.Handle("/goroutine", pprof.Handler("goroutine"))
+		s.pprofMux.Handle("/heap", pprof.Handler("heap"))
+		s.pprofMux.Handle("/mutex", pprof.Handler("mutex"))
+		s.pprofMux.Handle("/threadcreate", pprof.Handler("threadcreate"))
 		s.pprofMux.HandleFunc("/cmdline", pprof.Cmdline)
 		s.pprofMux.HandleFunc("/profile", pprof.Profile)
 		s.pprofMux.HandleFunc("/symbol", pprof.Symbol)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"sync"
@@ -170,6 +171,56 @@ func TestDiagnosticsServer_Diffs(t *testing.T) {
 	require.NoError(t, err)
 	defer fourth.Body.Close()
 	require.Equal(t, fourth.StatusCode, http.StatusNotFound)
+}
+
+// TestDiagnosticsServer_PprofEndpoints tests that the pprof endpoints serve actual profiles
+// and not the index page. Regression test for https://github.com/Kong/kubernetes-ingress-controller/issues/8061.
+func TestDiagnosticsServer_PprofEndpoints(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	port := testhelpers.GetFreePort(t)
+
+	s := NewServer(logr.Discard(), ServerConfig{
+		ProfilingEnabled: true,
+		ListenerPort:     port,
+	})
+
+	go func() {
+		err := s.Listen(ctx)
+		require.NoError(t, err)
+	}()
+
+	require.EventuallyWithT(t, func(t *assert.CollectT) {
+		conn, err := net.Dial("tcp", fmt.Sprintf("localhost:%d", port))
+		if !assert.NoError(t, err) {
+			return
+		}
+		conn.Close()
+	}, 5*time.Second, 100*time.Millisecond, "Server should be ready")
+
+	httpClient := &http.Client{}
+	for _, endpoint := range []string{
+		"allocs",
+		"block",
+		"goroutine",
+		"heap",
+		"mutex",
+		"threadcreate",
+	} {
+		t.Run(endpoint, func(t *testing.T) {
+			resp, err := httpClient.Get(fmt.Sprintf("http://localhost:%d/debug/pprof/%s?debug=1", port, endpoint))
+			require.NoError(t, err)
+			defer resp.Body.Close()
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+
+			body, err := io.ReadAll(resp.Body)
+			require.NoError(t, err)
+			require.NotContains(t, string(body), "<html>", "endpoint %s returned the pprof index page instead of a profile", endpoint)
+			require.NotEmpty(t, body, "endpoint %s returned an empty profile", endpoint)
+			require.NotContains(t, resp.Header.Get("Content-Type"), "text/html", "endpoint %s returned the pprof index page instead of a profile", endpoint)
+		})
+	}
 }
 
 func testConfigDiff() ConfigDiff {

@@ -4,6 +4,7 @@ package integration
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -139,14 +140,17 @@ func TestCustomVault(t *testing.T) {
 			return false
 		}
 		defer resp.Body.Close()
-		if resp.StatusCode == http.StatusOK {
-			b := new(bytes.Buffer)
-			n, err := b.ReadFrom(resp.Body)
-			require.NoError(t, err)
-			require.True(t, n > 0)
-			return strings.Contains(b.String(), `"H1": "v1"`)
+		if resp.StatusCode != http.StatusOK {
+			return false
 		}
-		return false
+		var body struct {
+			Headers map[string]string `json:"headers"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Logf("WARNING: failed to decode response body: %v", err)
+			return false
+		}
+		return body.Headers["H1"] == "v1"
 	},
 		ingressWait, waitTick,
 		"Cannot find added header in request",

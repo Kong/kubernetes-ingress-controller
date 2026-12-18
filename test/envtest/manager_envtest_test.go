@@ -78,6 +78,11 @@ func TestManagerDoesntStartUntilKubernetesAPIReachable(t *testing.T) {
 }
 
 func TestManager_NoLeakedGoroutinesAfterContextCancellation(t *testing.T) {
+	// Goroutines leaked by earlier tests in this package (e.g. managers run with GracefulShutdownTimeout=0 hit
+	// https://github.com/kubernetes-sigs/controller-runtime/issues/3218) must not fail this test, which only
+	// checks the goroutines started by its own manager. Must be the first statement of the test.
+	ignorePreexisting := goleak.IgnoreCurrent()
+
 	ts := NewTelemetryServer(t)
 	ts.Start(t.Context(), t)
 
@@ -89,10 +94,10 @@ func TestManager_NoLeakedGoroutinesAfterContextCancellation(t *testing.T) {
 		// updateUnfinishedWorkLoop notices the queue shutdown only on its next tick (every 500ms), which is
 		// longer than goleak's built-in retry window (~0.5s). Give them time to exit before reporting leaks.
 		deadline := time.Now().Add(consts.DefaultGracefulShutdownTimeout)
-		for goleak.Find() != nil && time.Now().Before(deadline) {
+		for goleak.Find(ignorePreexisting) != nil && time.Now().Before(deadline) {
 			time.Sleep(100 * time.Millisecond)
 		}
-		goleak.VerifyNone(t)
+		goleak.VerifyNone(t, ignorePreexisting)
 	})
 
 	scheme := Scheme(t, WithKong)

@@ -92,7 +92,7 @@ func TestGetGatewayCerts(t *testing.T) {
 					Name:     gatewayapi.SectionName(listener),
 					Port:     443,
 					Protocol: gatewayapi.HTTPSProtocolType,
-					TLS: &gatewayapi.GatewayTLSConfig{
+					TLS: &gatewayapi.ListenerTLSConfig{
 						CertificateRefs: []gatewayapi.SecretObjectReference{{
 							Group:     lo.ToPtr(gatewayapi.Group("")),
 							Kind:      lo.ToPtr(gatewayapi.Kind("Secret")),
@@ -266,7 +266,7 @@ func TestGetGatewayCerts(t *testing.T) {
 							Name:     gatewayapi.SectionName(listener),
 							Port:     443,
 							Protocol: gatewayapi.HTTPSProtocolType,
-							TLS: &gatewayapi.GatewayTLSConfig{
+							TLS: &gatewayapi.ListenerTLSConfig{
 								CertificateRefs: []gatewayapi.SecretObjectReference{{
 									Name: gatewayapi.ObjectName(secretName),
 								}},

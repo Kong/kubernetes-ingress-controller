@@ -122,7 +122,7 @@ func TestTLSRoutePassthroughReferenceGrant(t *testing.T) {
 				TLS().
 				WithPort(ktfkong.DefaultTLSServicePort).
 				WithHostname(tlsRouteHostname).
-				WithTLSConfig(&gatewayapi.GatewayTLSConfig{
+				WithTLSConfig(&gatewayapi.ListenerTLSConfig{
 					Mode: &modePassthrough,
 					CertificateRefs: []gatewayapi.SecretObjectReference{
 						{
@@ -134,7 +134,7 @@ func TestTLSRoutePassthroughReferenceGrant(t *testing.T) {
 				TLS().
 				WithPort(ktfkong.DefaultTLSServicePort).
 				WithHostname(tlsRouteExtraHostname).
-				WithTLSConfig(&gatewayapi.GatewayTLSConfig{
+				WithTLSConfig(&gatewayapi.ListenerTLSConfig{
 					Mode: &modePassthrough,
 					CertificateRefs: []gatewayapi.SecretObjectReference{
 						{
@@ -386,7 +386,7 @@ func TestTLSRoutePassthrough(t *testing.T) {
 				Protocol: gatewayapi.TLSProtocolType,
 				Port:     gatewayapi.PortNumber(ktfkong.DefaultTLSServicePort),
 				Hostname: &hostname,
-				TLS: &gatewayapi.GatewayTLSConfig{
+				TLS: &gatewayapi.ListenerTLSConfig{
 					CertificateRefs: []gatewayapi.SecretObjectReference{
 						{
 							Name: gatewayapi.ObjectName(tlsSecretName),
@@ -578,7 +578,7 @@ func TestTLSRoutePassthrough(t *testing.T) {
 				Protocol: gatewayapi.TLSProtocolType,
 				Port:     gatewayapi.PortNumber(ktfkong.DefaultTLSServicePort),
 				Hostname: &hostname,
-				TLS: &gatewayapi.GatewayTLSConfig{
+				TLS: &gatewayapi.ListenerTLSConfig{
 					CertificateRefs: []gatewayapi.SecretObjectReference{
 						{
 							Name: gatewayapi.ObjectName(tlsSecretName),
@@ -673,7 +673,7 @@ func TestTLSRoutePassthrough(t *testing.T) {
 				Protocol: gatewayapi.TLSProtocolType,
 				Port:     gatewayapi.PortNumber(ktfkong.DefaultTLSServicePort),
 				Hostname: &hostname,
-				TLS: &gatewayapi.GatewayTLSConfig{
+				TLS: &gatewayapi.ListenerTLSConfig{
 					CertificateRefs: []gatewayapi.SecretObjectReference{
 						{
 							Name: gatewayapi.ObjectName(tlsSecretName),

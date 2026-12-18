@@ -201,7 +201,7 @@ func TestEnforceKongUpstreamPolicyStatus(t *testing.T) {
 					Name:      policyName,
 					Namespace: testNamespace,
 				},
-				Status: gatewayapi.PolicyStatus{
+				Status: gatewayapi.PolicyStatusV1alpha2{
 					Ancestors: []gatewayapi.PolicyAncestorStatus{
 						{
 							AncestorRef: gatewayapi.ParentReference{
@@ -750,7 +750,7 @@ func TestEnforceKongUpstreamPolicyStatus(t *testing.T) {
 				Name:      tc.kongUpstreamPolicy.Name,
 			}, newPolicy))
 			ignoreLastTransitionTime := cmpopts.IgnoreFields(metav1.Condition{}, "LastTransitionTime")
-			assert.Empty(t, cmp.Diff(tc.expectedKongUpstreamPolicyStatus, newPolicy.Status, ignoreLastTransitionTime))
+			assert.Empty(t, cmp.Diff(tc.expectedKongUpstreamPolicyStatus, gatewayapi.PolicyStatus(newPolicy.Status), ignoreLastTransitionTime))
 		})
 	}
 }

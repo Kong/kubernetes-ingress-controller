@@ -342,7 +342,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 						gw := gatewayWithHTTP80Ready()
 						gw.Spec.Listeners = builder.
 							NewListener("http").WithPort(443).HTTPS().
-							WithTLSConfig(&gatewayapi.GatewayTLSConfig{
+							WithTLSConfig(&gatewayapi.ListenerTLSConfig{
 								Mode: lo.ToPtr(gatewayapi.TLSModeTerminate),
 							}).
 							IntoSlice()
@@ -517,7 +517,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 						gw := gatewayWithHTTP80Ready()
 						gw.Spec.Listeners = builder.
 							NewListener("https").WithPort(443).HTTPS().
-							WithTLSConfig(&gatewayapi.GatewayTLSConfig{
+							WithTLSConfig(&gatewayapi.ListenerTLSConfig{
 								Mode: lo.ToPtr(gatewayapi.TLSModePassthrough),
 							}).
 							IntoSlice()
@@ -1132,7 +1132,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 					Listeners: builder.NewListener("tls").
 						WithPort(443).
 						TLS().
-						WithTLSConfig(&gatewayapi.GatewayTLSConfig{
+						WithTLSConfig(&gatewayapi.ListenerTLSConfig{
 							Mode: lo.ToPtr(gatewayapi.TLSModePassthrough),
 						}).IntoSlice(),
 				},
@@ -1187,7 +1187,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 						gw.Spec.Listeners = builder.NewListener("tls").
 							WithPort(443).
 							TLS().
-							WithTLSConfig(&gatewayapi.GatewayTLSConfig{
+							WithTLSConfig(&gatewayapi.ListenerTLSConfig{
 								Mode: lo.ToPtr(gatewayapi.TLSModeTerminate),
 							}).IntoSlice()
 						return gw

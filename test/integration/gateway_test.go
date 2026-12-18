@@ -258,7 +258,7 @@ func TestGatewayListenerConflicts(t *testing.T) {
 			Protocol: gatewayapi.TLSProtocolType,
 			Port:     gatewayapi.PortNumber(ktfkong.DefaultTLSServicePort),
 			Hostname: &tlsHost,
-			TLS: &gatewayapi.GatewayTLSConfig{
+			TLS: &gatewayapi.ListenerTLSConfig{
 				CertificateRefs: []gatewayapi.SecretObjectReference{
 					{
 						Name: gatewayapi.ObjectName(certName),
@@ -271,7 +271,7 @@ func TestGatewayListenerConflicts(t *testing.T) {
 			Protocol: gatewayapi.HTTPSProtocolType,
 			Port:     gatewayapi.PortNumber(ktfkong.DefaultProxyTLSServicePort),
 			Hostname: &httpsHost,
-			TLS: &gatewayapi.GatewayTLSConfig{
+			TLS: &gatewayapi.ListenerTLSConfig{
 				CertificateRefs: []gatewayapi.SecretObjectReference{
 					{
 						Name: gatewayapi.ObjectName(certName),

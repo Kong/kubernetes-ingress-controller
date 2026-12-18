@@ -108,7 +108,7 @@ func TestGatewayHTTPSMultipleCertificates(t *testing.T) {
 						Protocol: gatewayapi.HTTPSProtocolType,
 						Port:     gatewayapi.PortNumber(443),
 						Hostname: lo.ToPtr(gatewayapi.Hostname(domainName)),
-						TLS: &gatewayapi.GatewayTLSConfig{
+						TLS: &gatewayapi.ListenerTLSConfig{
 							Mode: lo.ToPtr(gatewayapi.TLSModeTerminate),
 							CertificateRefs: []gatewayapi.SecretObjectReference{
 								{

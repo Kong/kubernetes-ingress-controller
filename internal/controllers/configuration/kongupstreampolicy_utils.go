@@ -85,9 +85,9 @@ func (r *KongUpstreamPolicyReconciler) enforceKongUpstreamPolicyStatus(
 	}
 
 	// If the status is not updated, we don't need to patch the KongUpstreamPolicy.
-	if isStatusUpdated := isPolicyStatusUpdated(oldPolicy.Status, newPolicyStatus); !isStatusUpdated {
+	if isStatusUpdated := isPolicyStatusUpdated(gatewayapi.PolicyStatus(oldPolicy.Status), newPolicyStatus); !isStatusUpdated {
 		newPolicy := oldPolicy.DeepCopy()
-		newPolicy.Status = newPolicyStatus
+		newPolicy.Status = gatewayapi.PolicyStatusV1alpha2(newPolicyStatus)
 		return true, r.Client.Status().Patch(ctx, newPolicy, client.MergeFrom(oldPolicy))
 	}
 	return false, nil

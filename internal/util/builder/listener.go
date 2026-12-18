@@ -71,7 +71,7 @@ func (b *ListenerBuilder) WithAllowedRoutes(routes *gatewayapi.AllowedRoutes) *L
 	return b
 }
 
-func (b *ListenerBuilder) WithTLSConfig(tlsConfig *gatewayapi.GatewayTLSConfig) *ListenerBuilder {
+func (b *ListenerBuilder) WithTLSConfig(tlsConfig *gatewayapi.ListenerTLSConfig) *ListenerBuilder {
 	b.listener.TLS = tlsConfig
 	return b
 }

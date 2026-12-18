@@ -3,6 +3,7 @@ package translator
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/blang/semver/v4"
 	"github.com/go-logr/logr"
@@ -112,6 +113,7 @@ type Translator struct {
 	clusterDomain         string
 	enableDrainSupport    bool
 	gatewayControllerName string
+	schemaRequestTimeout  time.Duration
 }
 
 // Config is a configuration for the Translator.
@@ -125,6 +127,10 @@ type Config struct {
 	// GatewayControllerName is the gateway controller name used by KIC.
 	// GatewayClasses with this controller name in spec.ControllerName are managed by KIC, otherwise they are managed by other  (like Kong Operator).
 	GatewayControllerName string
+
+	// SchemaRequestTimeout bounds each request made to the Kong Admin API schema service during translation
+	// (e.g. fetching and validating schemas of KongCustomEntities). Zero means no timeout.
+	SchemaRequestTimeout time.Duration
 }
 
 // NewTranslator produces a new Translator object provided a logging mechanism
@@ -158,6 +164,7 @@ func NewTranslator(
 		clusterDomain:              config.ClusterDomain,
 		enableDrainSupport:         config.EnableDrainSupport,
 		gatewayControllerName:      config.GatewayControllerName,
+		schemaRequestTimeout:       config.SchemaRequestTimeout,
 	}, nil
 }
 
@@ -250,7 +257,8 @@ func (t *Translator) BuildKongConfig() KongConfigBuildingResult {
 
 	// process custom entities
 	if t.featureFlags.KongCustomEntity {
-		result.FillCustomEntities(ctx, t.logger, t.storer, t.failuresCollector, t.schemaServiceProvider.GetSchemaService(), t.workspace)
+		schemaService := withRequestTimeout(t.schemaServiceProvider.GetSchemaService(), t.schemaRequestTimeout)
+		result.FillCustomEntities(ctx, t.logger, t.storer, t.failuresCollector, schemaService, t.workspace)
 		// Register successcully translated KCEs to set the status of these KCEs.
 		for _, collection := range result.CustomEntities {
 			for i := range collection.Entities {
@@ -342,6 +350,33 @@ func (t *Translator) registerSuccessfullyTranslatedObject(obj client.Object) {
 // that have been successfully translated as part of BuildKongConfig() call so far.
 func (t *Translator) popConfiguredKubernetesObjects() []client.Object {
 	return t.translatedObjectsCollector.Pop()
+}
+
+// timeoutSchemaService decorates a schema service by bounding each of its requests with a timeout.
+type timeoutSchemaService struct {
+	kongstate.SchemaService
+	timeout time.Duration
+}
+
+// withRequestTimeout returns the schema service bounding each request with the given timeout.
+// If timeout is not positive, the schema service is returned as is.
+func withRequestTimeout(s kongstate.SchemaService, timeout time.Duration) kongstate.SchemaService {
+	if timeout <= 0 {
+		return s
+	}
+	return timeoutSchemaService{SchemaService: s, timeout: timeout}
+}
+
+func (s timeoutSchemaService) Get(ctx context.Context, entityType string) (kong.Schema, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+	return s.SchemaService.Get(ctx, entityType)
+}
+
+func (s timeoutSchemaService) Validate(ctx context.Context, entityType kong.EntityType, entity any) (bool, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+	return s.SchemaService.Validate(ctx, entityType, entity)
 }
 
 // UnavailableSchemaService is a fake schema service used when no gateway admin API clients available.

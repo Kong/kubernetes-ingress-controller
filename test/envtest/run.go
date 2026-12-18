@@ -121,6 +121,14 @@ func WithProxySyncSeconds(period float32) func(cfg *managercfg.Config) {
 	}
 }
 
+// WithGracefulShutdownTimeout overrides the manager's graceful shutdown timeout (WithDefaultEnvTestsConfig sets it to 0).
+// A non-zero timeout makes the manager wait for all its runnables to exit (and drain their errors) before Run returns.
+func WithGracefulShutdownTimeout(d time.Duration) func(cfg *managercfg.Config) {
+	return func(cfg *managercfg.Config) {
+		cfg.GracefulShutdownTimeout = lo.ToPtr(d)
+	}
+}
+
 func WithDiagnosticsServer(port int) func(cfg *managercfg.Config) {
 	return func(cfg *managercfg.Config) {
 		cfg.DiagnosticServerPort = port

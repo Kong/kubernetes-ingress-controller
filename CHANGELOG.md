@@ -7,6 +7,8 @@ Adding a new version? You'll need three changes:
 * Add the diff link, like "[2.7.0]: https://github.com/kong/kubernetes-ingress-controller/compare/v1.2.2...v1.2.3".
   This is all the way at the bottom. It's the thing we always forget.
 --->
+
+- [3.4.23](#3423)
 - [3.4.22](#3422)
 - [3.4.21](#3421)
 - [3.4.20](#3420)
@@ -122,7 +124,9 @@ Adding a new version? You'll need three changes:
 - [0.0.5](#005)
 - [0.0.4 and prior](#004-and-prior)
 
-## Unreleased
+## [3.4.23]
+
+> Release date: 2026-12-21
 
 ### Fixed
 
@@ -4351,6 +4355,7 @@ Please read the changelog and test in your environment.
  - The initial versions  were rapildy iterated to deliver
    a working ingress controller.
 
+[3.4.23]: https://github.com/kong/kubernetes-ingress-controller/compare/v3.4.22...v3.4.23
 [3.4.22]: https://github.com/kong/kubernetes-ingress-controller/compare/v3.4.21...v3.4.22
 [3.4.21]: https://github.com/kong/kubernetes-ingress-controller/compare/v3.4.20...v3.4.21
 [3.4.20]: https://github.com/kong/kubernetes-ingress-controller/compare/v3.4.19...v3.4.20

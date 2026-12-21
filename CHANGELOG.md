@@ -8,6 +8,7 @@ Adding a new version? You'll need three changes:
   This is all the way at the bottom. It's the thing we always forget.
 --->
 
+- [3.5.16](#3516)
 - [3.5.15](#3515)
 - [3.5.14](#3514)
 - [3.5.13](#3513)
@@ -138,7 +139,9 @@ Adding a new version? You'll need three changes:
 - [0.0.5](#005)
 - [0.0.4 and prior](#004-and-prior)
 
-## Unreleased
+## [3.5.16]
+
+> Release date: 2026-12-21
 
 ### Fixed
 
@@ -4414,6 +4417,7 @@ Please read the changelog and test in your environment.
  - The initial versions  were rapildy iterated to deliver
    a working ingress controller.
 
+[3.5.16]: https://github.com/kong/kubernetes-ingress-controller/compare/v3.5.15...v3.5.16
 [3.5.15]: https://github.com/kong/kubernetes-ingress-controller/compare/v3.5.14...v3.5.15
 [3.5.14]: https://github.com/kong/kubernetes-ingress-controller/compare/v3.5.13...v3.5.14
 [3.5.13]: https://github.com/kong/kubernetes-ingress-controller/compare/v3.5.12...v3.5.13

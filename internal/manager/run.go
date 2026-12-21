@@ -211,10 +211,13 @@ func New(
 	cache := store.NewCacheStores()
 	storer := store.New(cache, c.IngressClassName, logger)
 
+	// proxyRequestTimeout bounds requests made to Kong Admin APIs while translating and applying configuration.
+	proxyRequestTimeout := time.Duration(c.ProxyTimeoutSeconds * float32(time.Second))
 	configTranslator, err := translator.NewTranslator(logger, storer, c.KongWorkspace, translatorFeatureFlags, NewSchemaServiceGetter(clientsManager),
 		translator.Config{
 			ClusterDomain:         c.ClusterDomain,
 			GatewayControllerName: c.GatewayAPIControllerName,
+			SchemaRequestTimeout:  proxyRequestTimeout,
 		},
 	)
 	if err != nil {
@@ -228,7 +231,8 @@ func New(
 
 	updateStrategyResolver := sendconfig.NewDefaultUpdateStrategyResolver(kongConfig, logger)
 	configurationChangeDetector := sendconfig.NewKongGatewayConfigurationChangeDetector(logger)
-	kongConfigFetcher := configfetcher.NewDefaultKongLastGoodConfigFetcher(translatorFeatureFlags.FillIDs, c.KongWorkspace)
+	kongConfigFetcher := configfetcher.NewDefaultKongLastGoodConfigFetcher(translatorFeatureFlags.FillIDs, c.KongWorkspace).
+		WithGatewayRequestTimeout(proxyRequestTimeout)
 	fallbackConfigGenerator := fallback.NewGenerator(fallback.NewDefaultCacheGraphProvider(), logger)
 	metricsRecorder := metrics.NewGlobalCtrlRuntimeMetricsRecorder(instanceID)
 
@@ -238,7 +242,7 @@ func New(
 	}
 	dataplaneClient, err := dataplane.NewKongClient(
 		logger,
-		time.Duration(c.ProxyTimeoutSeconds*float32(time.Second)),
+		proxyRequestTimeout,
 		kongConfig,
 		eventRecorder,
 		dbMode,

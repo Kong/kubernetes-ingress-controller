@@ -9,11 +9,30 @@ spec:
       initContainers:
       - name: wait-for-migrations
         image: kong-placeholder:placeholder
+        securityContext:
+          # Kong images declare a non-numeric USER (kong) whose UID depends on the
+          # image's base OS (1000 or 1001), so set it explicitly for the kubelet to
+          # verify runAsNonRoot. Any UID works because the prefix is an emptyDir.
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
         command:
         - "/bin/bash"
         - "-c"
         - "while true; do kong migrations list; if [[ 0 -eq $? ]]; then exit 0; fi; sleep 2;  done;"
+        # kong-prefix-dir is defined on the base ingress-kong Deployment.
+        volumeMounts:
+        - name: kong-prefix-dir
+          mountPath: /kong_prefix/
         env:
+        - name: KONG_PREFIX
+          value: /kong_prefix/
         - name: KONG_PG_HOST
           value: postgres
         - name: KONG_PG_PASSWORD

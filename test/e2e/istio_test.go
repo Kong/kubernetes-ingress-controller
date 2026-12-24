@@ -9,7 +9,9 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/kong/kubernetes-testing-framework/pkg/clusters"
 	"github.com/kong/kubernetes-testing-framework/pkg/clusters/addons/istio"
 	kongaddon "github.com/kong/kubernetes-testing-framework/pkg/clusters/addons/kong"
+	"github.com/kong/kubernetes-testing-framework/pkg/clusters/types/kind"
 	"github.com/kong/kubernetes-testing-framework/pkg/utils/kubernetes/generators"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -50,7 +53,77 @@ var (
 	// workloadEndpointIstioVersionCutoff is the lowest version that supports Kiali API /namespaces/<ns>/workloads/<workload>
 	// that returns the metrics of a workload.
 	workloadEndpointIstioVersionCutoff = semver.MustParse("1.18.0")
+	// istioRegistryChangeVersion is the first Istio version that uses registry.istio.io/release
+	// as the default image hub instead of docker.io/istio.
+	istioRegistryChangeVersion = semver.MustParse("1.30.0")
 )
+
+const (
+	// istioDefaultHubSince130 is the default image hub of Istio >= 1.30.
+	// At the time of writing it denies anonymous pulls, so Istio installation hangs
+	// on ImagePullBackOff.
+	istioDefaultHubSince130 = "registry.istio.io/release"
+	// istioDockerHub is the image hub on Docker Hub where Istio images are still published.
+	istioDockerHub = "docker.io/istio"
+)
+
+// istioAddonWithImagePreload wraps the KTF istio addon and, before deploying Istio,
+// pulls Istio images from Docker Hub directly on each KIND node and tags them with
+// the default hub used by `istioctl install`.
+//
+// This is a workaround for KTF istio addon not allowing to override the image hub
+// (it runs plain `istioctl install -y`), while Istio >= 1.30 defaults to
+// registry.istio.io which denies anonymous pulls.
+//
+// Images are pulled on the nodes (crictl pull + ctr images tag) instead of using
+// `kind load docker-image`, because the latter fails for multi-arch images when
+// the host's Docker uses the containerd image store.
+//
+// Images are preloaded before the actual Istio deployment starts, so there is no race
+// between preloading images and Istio pods being created. Istio does not set
+// imagePullPolicy by default, so Kubernetes uses IfNotPresent for versioned tags
+// and the preloaded images are used.
+type istioAddonWithImagePreload struct {
+	*istio.Addon
+}
+
+func newIstioAddonWithImagePreload(addon *istio.Addon) *istioAddonWithImagePreload {
+	return &istioAddonWithImagePreload{Addon: addon}
+}
+
+func (a *istioAddonWithImagePreload) Deploy(ctx context.Context, cluster clusters.Cluster) error {
+	if cluster.Type() != kind.KindClusterType {
+		// Images can't be preloaded into non-KIND clusters, try to deploy as is.
+		return a.Addon.Deploy(ctx, cluster)
+	}
+
+	out, err := exec.CommandContext(ctx, "kind", "get", "nodes", "--name", cluster.Name()).Output()
+	if err != nil {
+		return fmt.Errorf("failed to get nodes of KIND cluster %s: %w", cluster.Name(), err)
+	}
+	nodes := strings.Fields(string(out))
+	if len(nodes) == 0 {
+		return fmt.Errorf("no nodes found for KIND cluster %s", cluster.Name())
+	}
+
+	version := a.Version().String()
+	for _, node := range nodes {
+		for _, image := range []string{"pilot", "proxyv2"} {
+			src := fmt.Sprintf("%s/%s:%s", istioDockerHub, image, version)
+			dst := fmt.Sprintf("%s/%s:%s", istioDefaultHubSince130, image, version)
+			for _, args := range [][]string{
+				{"exec", node, "crictl", "pull", src},
+				{"exec", node, "ctr", "--namespace=k8s.io", "images", "tag", "--force", src, dst},
+			} {
+				if out, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput(); err != nil {
+					return fmt.Errorf("failed to run docker %v: %w, output: %s", args, err, out)
+				}
+			}
+		}
+	}
+
+	return a.Addon.Deploy(ctx, cluster)
+}
 
 // TestIstioWithKongIngressGateway verifies integration of Kong Gateway as an Ingress
 // Gateway for application traffic into an Istio mesh network.
@@ -99,7 +172,16 @@ func TestIstioWithKongIngressGateway(t *testing.T) {
 	}
 	istioAddon := istioBuilder.Build()
 
-	ctx, env := setupE2ETest(t, istioAddon, kongAddon)
+	// TODO: remove this workaround once KTF istio addon supports overriding the image hub
+	// (then use istioBuilder.WithHub("docker.io/istio") instead).
+	var istioClusterAddon clusters.Addon = istioAddon
+	if istioVersionStr != "" && istioAddon.Version().GTE(istioRegistryChangeVersion) {
+		t.Logf("istio %s defaults to %s hub which denies anonymous pulls, preloading images from %s",
+			istioAddon.Version(), istioDefaultHubSince130, istioDockerHub)
+		istioClusterAddon = newIstioAddonWithImagePreload(istioAddon)
+	}
+
+	ctx, env := setupE2ETest(t, istioClusterAddon, kongAddon)
 
 	t.Log("waiting for test cluster to be ready")
 	envReadyCtx, envReadyCancel := context.WithTimeout(ctx, testenv.EnvironmentReadyTimeout())
